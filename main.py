@@ -378,62 +378,62 @@ class GeoMetalApp:
         self.left_panel.pack_propagate(False)
         
         # Действия
-        actions_frame = ttk.LabelFrame(self.left_panel, text="Действия", padding=10)
-        actions_frame.pack(fill=X, padx=5, pady=5)
+        actions_frame = ttk.LabelFrame(self.left_panel, text="Действия", padding=5)
+        actions_frame.pack(fill=X, padx=5, pady=3)
         
         # Кнопки действий для организаций
         ttk.Button(actions_frame, text="+ Организацию", command=self.add_organization, 
-                  bootstyle=SUCCESS).pack(fill=X, pady=2)
+                  bootstyle=SUCCESS, width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="- Организацию", command=self.remove_organization, 
-                  bootstyle=DANGER).pack(fill=X, pady=2)
+                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="Ред. Организацию", command=self.edit_organization, 
-                  bootstyle=INFO).pack(fill=X, pady=2)
+                  bootstyle=INFO, width=20).pack(fill=X, pady=1)
         
         # Кнопки действий для объектов
         ttk.Button(actions_frame, text="+ Объект", command=self.add_object, 
-                  bootstyle=SUCCESS).pack(fill=X, pady=2)
+                  bootstyle=SUCCESS, width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="- Объект", command=self.remove_object, 
-                  bootstyle=DANGER).pack(fill=X, pady=2)
+                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="Ред. Объект", command=self.edit_object, 
-                  bootstyle=INFO).pack(fill=X, pady=2)
+                  bootstyle=INFO, width=20).pack(fill=X, pady=1)
         
         # Кнопки действий для площадок
         ttk.Button(actions_frame, text="+ Площадка", command=self.add_site_or_data, 
-                  bootstyle=SUCCESS).pack(fill=X, pady=2)
+                  bootstyle=SUCCESS, width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="- Площадка", command=self.remove_site, 
-                  bootstyle=DANGER).pack(fill=X, pady=2)
+                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="Ред. Площадка", command=self.edit_site, 
-                  bootstyle=INFO).pack(fill=X, pady=2)
+                  bootstyle=INFO, width=20).pack(fill=X, pady=1)
         
         # Площадка
-        site_frame = ttk.LabelFrame(self.left_panel, text="Площадка", padding=10)
-        site_frame.pack(fill=X, padx=5, pady=5)
+        site_frame = ttk.LabelFrame(self.left_panel, text="Площадка", padding=5)
+        site_frame.pack(fill=X, padx=5, pady=3)
         
         ttk.Button(site_frame, text="Фильтр площадок", command=self.show_site_filter_menu, 
-                  bootstyle=INFO).pack(fill=X, pady=2)
+                  bootstyle=INFO, width=20).pack(fill=X, pady=1)
         ttk.Button(site_frame, text="Сбросить фильтр", command=self.reset_site_filters, 
-                  bootstyle=DANGER).pack(fill=X, pady=2)
+                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
         
         # Данные
-        data_frame = ttk.LabelFrame(self.left_panel, text="Данные", padding=10)
-        data_frame.pack(fill=X, padx=5, pady=5)
+        data_frame = ttk.LabelFrame(self.left_panel, text="Данные", padding=5)
+        data_frame.pack(fill=X, padx=5, pady=3)
         
         ttk.Button(data_frame, text="- Данные площадки", command=self.remove_site_data, 
-                  bootstyle=DANGER).pack(fill=X, pady=2)
+                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Импорт", command=self.import_data_from_excel, 
-                  bootstyle=SECONDARY).pack(fill=X, pady=2)
+                  bootstyle=SECONDARY, width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Экспорт", command=self.export_data_to_excel, 
-                  bootstyle=WARNING).pack(fill=X, pady=2)
+                  bootstyle=WARNING, width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Экспорт площадок", command=self.export_sites_to_excel, 
-                  bootstyle=SUCCESS).pack(fill=X, pady=2)
+                  bootstyle=SUCCESS, width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Фильтр данных", command=self.show_data_filter_menu, 
-                  bootstyle=INFO).pack(fill=X, pady=2)
+                  bootstyle=INFO, width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Сбросить фильтр", command=self.reset_data_filters, 
-                  bootstyle=DANGER).pack(fill=X, pady=2)
+                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
         
         # Организации
-        org_frame = ttk.LabelFrame(self.left_panel, text="Организации", padding=10)
-        org_frame.pack(fill=BOTH, expand=True, padx=5, pady=5)
+        org_frame = ttk.LabelFrame(self.left_panel, text="Организации", padding=5)
+        org_frame.pack(fill=BOTH, expand=True, padx=5, pady=3)
         
         # Список организаций
         self.org_listbox = tk.Listbox(org_frame, font=('Arial', 9))
@@ -459,7 +459,7 @@ class GeoMetalApp:
         
         # Создаем Treeview для таблицы объектов
         columns = ('название', 'кол-во площадок', 'адрес')
-        self.object_tree = ttk.Treeview(obj_frame, columns=columns, show='headings', height=6, bootstyle=PRIMARY)
+        self.object_tree = ttk.Treeview(obj_frame, columns=columns, show='headings', height=2, bootstyle=PRIMARY)
         
         # Настройка заголовков
         for col in columns:
@@ -493,7 +493,7 @@ class GeoMetalApp:
         columns = ('название', 'дата работ', 'стыков', 'заключение', 
                   'дата заключения', 'счёт', 'дата счёта', 'папка', 'договор', 
                   'вид работ', 'материал', 'погонных метров')
-        self.site_tree = ttk.Treeview(table_container, columns=columns, show='headings', height=8, bootstyle=PRIMARY)
+        self.site_tree = ttk.Treeview(table_container, columns=columns, show='headings', height=10, bootstyle=PRIMARY)
         
         # Настройка заголовков и размеров колонок
         column_widths = {
@@ -562,7 +562,7 @@ class GeoMetalApp:
                   'материал', 'труба, стык', 'пог. метры', 'поряд. номер', '№ шва', 'тип соединения',
                   'обнаруженные дефекты', 'объем оценка', 'сварщик 1', 'сварщик 2', 'сварщик 3',
                   'приложение', 'прибор', 'вид работ', 'счёт', 'дата счёта', 'папка', 'договор')
-        self.site_data_tree = ttk.Treeview(table_container, columns=columns, show='headings', height=12, bootstyle=PRIMARY)
+        self.site_data_tree = ttk.Treeview(table_container, columns=columns, show='headings', height=10, bootstyle=PRIMARY)
         
         # Настройка заголовков
         for col in columns:
