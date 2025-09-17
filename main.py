@@ -383,53 +383,53 @@ class GeoMetalApp:
         
         # Кнопки действий для организаций
         ttk.Button(actions_frame, text="+ Организацию", command=self.add_organization, 
-                  bootstyle=SUCCESS, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-success", width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="- Организацию", command=self.remove_organization, 
-                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-danger", width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="Ред. Организацию", command=self.edit_organization, 
-                  bootstyle=INFO, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-primary", width=20).pack(fill=X, pady=1)
         
         # Кнопки действий для объектов
         ttk.Button(actions_frame, text="+ Объект", command=self.add_object, 
-                  bootstyle=SUCCESS, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-success", width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="- Объект", command=self.remove_object, 
-                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-danger", width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="Ред. Объект", command=self.edit_object, 
-                  bootstyle=INFO, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-primary", width=20).pack(fill=X, pady=1)
         
         # Кнопки действий для площадок
         ttk.Button(actions_frame, text="+ Площадка", command=self.add_site_or_data, 
-                  bootstyle=SUCCESS, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-success", width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="- Площадка", command=self.remove_site, 
-                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-danger", width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="Ред. Площадка", command=self.edit_site, 
-                  bootstyle=INFO, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-primary", width=20).pack(fill=X, pady=1)
         
         # Площадка
         site_frame = ttk.LabelFrame(self.left_panel, text="Площадка", padding=5)
         site_frame.pack(fill=X, padx=5, pady=3)
         
         ttk.Button(site_frame, text="Фильтр площадок", command=self.show_site_filter_menu, 
-                  bootstyle=INFO, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-info", width=20).pack(fill=X, pady=1)
         ttk.Button(site_frame, text="Сбросить фильтр", command=self.reset_site_filters, 
-                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-secondary", width=20).pack(fill=X, pady=1)
         
         # Данные
         data_frame = ttk.LabelFrame(self.left_panel, text="Данные", padding=5)
         data_frame.pack(fill=X, padx=5, pady=3)
         
         ttk.Button(data_frame, text="- Данные площадки", command=self.remove_site_data, 
-                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-secondary", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Импорт", command=self.import_data_from_excel, 
-                  bootstyle=SECONDARY, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-primary", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Экспорт", command=self.export_data_to_excel, 
-                  bootstyle=WARNING, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-info", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Экспорт площадок", command=self.export_sites_to_excel, 
-                  bootstyle=SUCCESS, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-success", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Фильтр данных", command=self.show_data_filter_menu, 
-                  bootstyle=INFO, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-info", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Сбросить фильтр", command=self.reset_data_filters, 
-                  bootstyle=DANGER, width=20).pack(fill=X, pady=1)
+                  bootstyle="outline-secondary", width=20).pack(fill=X, pady=1)
         
         # Организации
         org_frame = ttk.LabelFrame(self.left_panel, text="Организации", padding=5)
@@ -459,7 +459,7 @@ class GeoMetalApp:
         
         # Создаем Treeview для таблицы объектов
         columns = ('название', 'кол-во площадок', 'адрес')
-        self.object_tree = ttk.Treeview(obj_frame, columns=columns, show='headings', height=2, bootstyle=PRIMARY)
+        self.object_tree = ttk.Treeview(obj_frame, columns=columns, show='headings', height=2, bootstyle="light")
         
         # Настройка заголовков
         for col in columns:
@@ -467,7 +467,7 @@ class GeoMetalApp:
             self.object_tree.column(col, width=150, anchor=CENTER)
         
         # Скроллбар для таблицы объектов
-        obj_scrollbar = ttk.Scrollbar(obj_frame, orient=VERTICAL, command=self.object_tree.yview, bootstyle=ROUND)
+        obj_scrollbar = ttk.Scrollbar(obj_frame, orient=VERTICAL, command=self.object_tree.yview, bootstyle="light")
         self.object_tree.configure(yscrollcommand=obj_scrollbar.set)
         
         self.object_tree.pack(side=LEFT, fill=BOTH, expand=True)
@@ -493,7 +493,7 @@ class GeoMetalApp:
         columns = ('название', 'дата работ', 'стыков', 'заключение', 
                   'дата заключения', 'счёт', 'дата счёта', 'папка', 'договор', 
                   'вид работ', 'материал', 'погонных метров')
-        self.site_tree = ttk.Treeview(table_container, columns=columns, show='headings', height=10, bootstyle=PRIMARY)
+        self.site_tree = ttk.Treeview(table_container, columns=columns, show='headings', height=10, bootstyle="light")
         
         # Настройка заголовков и размеров колонок
         column_widths = {
@@ -517,11 +517,11 @@ class GeoMetalApp:
             self.site_tree.column(col, width=width, anchor=CENTER)
         
         # Вертикальный скроллбар для таблицы площадок
-        site_v_scrollbar = ttk.Scrollbar(table_container, orient=VERTICAL, command=self.site_tree.yview, bootstyle=ROUND)
+        site_v_scrollbar = ttk.Scrollbar(table_container, orient=VERTICAL, command=self.site_tree.yview, bootstyle="light")
         self.site_tree.configure(yscrollcommand=site_v_scrollbar.set)
         
         # Горизонтальный скроллбар для таблицы площадок
-        site_h_scrollbar = ttk.Scrollbar(table_container, orient=HORIZONTAL, command=self.site_tree.xview, bootstyle=ROUND)
+        site_h_scrollbar = ttk.Scrollbar(table_container, orient=HORIZONTAL, command=self.site_tree.xview, bootstyle="light")
         self.site_tree.configure(xscrollcommand=site_h_scrollbar.set)
         
         # Размещаем элементы
@@ -562,7 +562,7 @@ class GeoMetalApp:
                   'материал', 'труба, стык', 'пог. метры', 'поряд. номер', '№ шва', 'тип соединения',
                   'обнаруженные дефекты', 'объем оценка', 'сварщик 1', 'сварщик 2', 'сварщик 3',
                   'приложение', 'прибор', 'вид работ', 'счёт', 'дата счёта', 'папка', 'договор')
-        self.site_data_tree = ttk.Treeview(table_container, columns=columns, show='headings', height=10, bootstyle=PRIMARY)
+        self.site_data_tree = ttk.Treeview(table_container, columns=columns, show='headings', height=10, bootstyle="light")
         
         # Настройка заголовков
         for col in columns:
@@ -570,11 +570,11 @@ class GeoMetalApp:
             self.site_data_tree.column(col, width=100, anchor=CENTER)
         
         # Вертикальный скроллбар
-        data_scrollbar_y = ttk.Scrollbar(table_container, orient=VERTICAL, command=self.site_data_tree.yview, bootstyle=ROUND)
+        data_scrollbar_y = ttk.Scrollbar(table_container, orient=VERTICAL, command=self.site_data_tree.yview, bootstyle="light")
         self.site_data_tree.configure(yscrollcommand=data_scrollbar_y.set)
         
         # Горизонтальный скроллбар
-        data_scrollbar_x = ttk.Scrollbar(table_container, orient=HORIZONTAL, command=self.site_data_tree.xview, bootstyle=ROUND)
+        data_scrollbar_x = ttk.Scrollbar(table_container, orient=HORIZONTAL, command=self.site_data_tree.xview, bootstyle="light")
         self.site_data_tree.configure(xscrollcommand=data_scrollbar_x.set)
         
         # Размещение элементов с правильной структурой
@@ -2251,7 +2251,7 @@ class UniversalSiteDialog:
 
 def main():
     # Создаем главное окно с современным дизайном
-    root = ttk.Window(themename="superhero")  # Современная темная тема
+    root = ttk.Window(themename="cosmo")  # Спокойная светлая тема
     root.title("GeoMetal - Система управления геологическими данными")
     root.geometry("1400x900")
     root.minsize(1200, 700)
