@@ -180,26 +180,29 @@ class GeoMetalApp:
         """Форматирование даты - убираем время, оставляем только дату в формате DD.MM.YYYY"""
         if not date_value:
             return ""
-        
+
         try:
+            from datetime import datetime
+            
             # Если это строка с датой и временем
             if isinstance(date_value, str):
-                # Пытаемся распарсить дату
-                from datetime import datetime
+                # Убираем время, если оно есть
                 if ' ' in date_value:
-                    # Есть время, берем только дату
                     date_part = date_value.split(' ')[0]
-                    # Парсим дату в формате YYYY-MM-DD
-                    if '-' in date_part and len(date_part.split('-')) == 3:
-                        year, month, day = date_part.split('-')
-                        return f"{day}.{month}.{year}"
+                else:
+                    date_part = date_value
+                
+                # Парсим дату в формате YYYY-MM-DD
+                if '-' in date_part and len(date_part.split('-')) == 3:
+                    year, month, day = date_part.split('-')
+                    return f"{day.zfill(2)}.{month.zfill(2)}.{year}"
+                # Если уже в формате DD.MM.YYYY, возвращаем как есть
+                elif '.' in date_part and len(date_part.split('.')) == 3:
                     return date_part
                 else:
-                    # Только дата
-                    return date_value
+                    return date_part
             else:
                 # Если это объект datetime
-                from datetime import datetime
                 if hasattr(date_value, 'date'):
                     date_obj = date_value.date()
                     return f"{date_obj.day:02d}.{date_obj.month:02d}.{date_obj.year}"
@@ -208,6 +211,42 @@ class GeoMetalApp:
         except:
             # Если не удалось распарсить, возвращаем как есть
             return str(date_value)
+
+    def validate_date_format(self, date_string):
+        """Валидация формата даты ДД.ММ.ГГГГ"""
+        if not date_string:
+            return True  # Пустая дата допустима
+        
+        try:
+            # Проверяем формат ДД.ММ.ГГГГ
+            if len(date_string.split('.')) != 3:
+                return False
+            
+            day, month, year = date_string.split('.')
+            
+            # Проверяем, что все части - числа
+            if not (day.isdigit() and month.isdigit() and year.isdigit()):
+                return False
+            
+            # Проверяем диапазоны
+            day_int = int(day)
+            month_int = int(month)
+            year_int = int(year)
+            
+            if not (1 <= day_int <= 31):
+                return False
+            if not (1 <= month_int <= 12):
+                return False
+            if not (1900 <= year_int <= 2100):
+                return False
+            
+            # Проверяем корректность даты
+            from datetime import datetime
+            datetime(year_int, month_int, day_int)
+            return True
+            
+        except (ValueError, TypeError):
+            return False
 
     def load_data(self):
         """Загрузка данных из базы данных"""
@@ -259,7 +298,10 @@ class GeoMetalApp:
         else:
             sites = self.db.get_sites_with_aggregated_data()
         
+        
         self.sites_data = []
+        self.site_items_to_ids = {}  # Словарь для соответствия элементов таблицы и ID площадок
+        self.original_sites_data = []  # Оригинальные данные с ID для фильтрации
         
         for site_id, object_id, name, work_date, joints_count, conclusion, conclusion_date, invoice_number, invoice_date, folder, contract, total_linear_meters, work_types, material in sites:
             # Преобразуем None в пустые строки для отображения
@@ -275,13 +317,26 @@ class GeoMetalApp:
             work_types = work_types or ""
             
             # Отображаем агрегированные данные
-            self.site_tree.insert('', tk.END, values=(
+            item = self.site_tree.insert('', tk.END, values=(
                 name, work_date, joints_count, conclusion, conclusion_date, 
-                invoice_number, invoice_date, folder, contract, work_types, material, total_linear_meters
+                invoice_date, invoice_number, folder, contract, work_types, material, total_linear_meters
             ))
-            self.sites_data.append((
-                name, work_date, joints_count, conclusion, conclusion_date, 
-                invoice_number, invoice_date, folder, contract, work_types, material, total_linear_meters
+            
+            
+            # Сохраняем соответствие между элементом таблицы и ID площадки
+            self.site_items_to_ids[item] = site_id
+            
+            # Сохраняем данные для отображения
+            display_data = (
+                name, work_date, joints_count, conclusion, conclusion_date,
+                invoice_date, invoice_number, folder, contract, work_types, material, total_linear_meters
+            )
+            self.sites_data.append(display_data)
+
+            # Сохраняем оригинальные данные с ID для фильтрации
+            self.original_sites_data.append((
+                site_id, object_id, name, work_date, joints_count, conclusion, conclusion_date,
+                invoice_date, invoice_number, folder, contract, total_linear_meters, work_types, material
             ))
     
     def load_site_data(self):
@@ -293,25 +348,35 @@ class GeoMetalApp:
         # Загружаем данные площадок для выбранной площадки
         if self.selected_site_id:
             site_data = self.db.get_site_data(self.selected_site_id)
+            # Получаем актуальные номер счета и дату счета из таблицы sites
+            site_info = self.db.get_site_by_id(self.selected_site_id)
+            site_invoice_number = site_info[7] if site_info and len(site_info) > 7 else None  # invoice_number
+            site_invoice_date = site_info[8] if site_info and len(site_info) > 8 else None   # invoice_date
+            
         else:
             site_data = []
+            site_invoice_number = None
+            site_invoice_date = None
         
         self.site_data = []
         
         for data_id, name, conclusion, conclusion_date, application, application_date, work_date, material, pipe_joint, joints_count, linear_meters, weld_number, connection_type, detected_defects, volume_assessment, welder1, welder2, welder3, attachment, device, work_type, invoice_number, invoice_date, folder, contract in site_data:
             # Преобразуем None в пустые строки для отображения и форматируем даты
             values = []
-            data_values = [name, conclusion, conclusion_date, application, application_date, work_date, material, pipe_joint, linear_meters, joints_count, weld_number, connection_type, detected_defects, volume_assessment, welder1, welder2, welder3, attachment, device, work_type, invoice_number, invoice_date, folder, contract]
+            # Используем данные из site_data для номера счета и даты счета
+            # Форматируем дату счета, убирая время
+            formatted_invoice_date = self.format_date(invoice_date) if invoice_date else ""
+            # Форматируем все остальные даты тоже
+            formatted_conclusion_date = self.format_date(conclusion_date) if conclusion_date else ""
+            formatted_application_date = self.format_date(application_date) if application_date else ""
+            formatted_work_date = self.format_date(work_date) if work_date else ""
             
-            # Индексы полей с датами: conclusion_date(2), application_date(4), work_date(5), invoice_date(21)
-            date_indices = [2, 4, 5, 21]
+            data_values = [name, conclusion, formatted_conclusion_date, application, formatted_application_date, formatted_work_date, material, pipe_joint, linear_meters, joints_count, weld_number, connection_type, detected_defects, volume_assessment, welder1, welder2, welder3, attachment, device, work_type, invoice_number, formatted_invoice_date, folder, contract]
             
+            # Даты уже отформатированы заранее, просто добавляем все значения
             for i, value in enumerate(data_values):
                 if value is not None:
-                    if i in date_indices:
-                        values.append(self.format_date(value))
-                    else:
-                        values.append(str(value))
+                    values.append(str(value))
                 else:
                     values.append("")
             
@@ -414,6 +479,8 @@ class GeoMetalApp:
                   bootstyle="outline-danger", width=20).pack(fill=X, pady=1)
         ttk.Button(actions_frame, text="Ред. Площадка", command=self.edit_site, 
                   bootstyle="outline-primary", width=20).pack(fill=X, pady=1)
+        ttk.Button(actions_frame, text="Импорт данных", command=self.import_data_from_excel, 
+                  bootstyle="outline-info", width=20).pack(fill=X, pady=1)
         
         # Площадка
         site_frame = ttk.LabelFrame(self.left_panel, text="Площадка", padding=5)
@@ -423,6 +490,8 @@ class GeoMetalApp:
                   bootstyle="outline-info", width=20).pack(fill=X, pady=1)
         ttk.Button(site_frame, text="Сбросить фильтр", command=self.reset_site_filters, 
                   bootstyle="outline-secondary", width=20).pack(fill=X, pady=1)
+        ttk.Button(site_frame, text="Установить № счета", command=self.set_invoice_number, 
+                  bootstyle="outline-warning", width=20).pack(fill=X, pady=1)
         ttk.Button(site_frame, text="Экспорт площадок", command=self.export_sites_to_excel, 
                   bootstyle="outline-success", width=20).pack(fill=X, pady=1)
         
@@ -501,7 +570,7 @@ class GeoMetalApp:
         columns = ('название', 'дата работ', 'стыков', 'заключение', 
                   'дата заключения', 'счёт', 'дата счёта', 'папка', 'договор', 
                   'вид работ', 'материал', 'погонных метров')
-        self.site_tree = ttk.Treeview(table_container, columns=columns, show='headings', height=10, bootstyle="light")
+        self.site_tree = ttk.Treeview(table_container, columns=columns, show='headings', height=10, bootstyle="light", selectmode='extended')
         
         # Настройка заголовков и размеров колонок
         column_widths = {
@@ -1332,7 +1401,7 @@ class GeoMetalApp:
             # Создаем DataFrame с колонками как в панели "Площадки"
             columns = [
                 'название', 'дата работ', 'стыков', 'заключение', 
-                'дата заключения', 'счёт', 'дата счёта', 'папка', 'договор', 
+                'дата заключения', 'дата счёта', 'счёт', 'папка', 'договор', 
                 'вид работ', 'материал', 'погонных метров'
             ]
             
@@ -1350,7 +1419,7 @@ class GeoMetalApp:
             messagebox.showerror("Ошибка", f"Ошибка при экспорте файла: {str(e)}")
     
     def import_data_from_excel(self):
-        """Простой импорт данных площадки из Excel файла"""
+        """Умный импорт данных площадки из Excel файла с разделением по названию и виду работ"""
         if not self.selected_object_id:
             messagebox.showwarning("Предупреждение", "Выберите объект для импорта данных")
             return
@@ -1379,7 +1448,7 @@ class GeoMetalApp:
                 )
                 return
             
-            # Создаем площадки для каждой уникальной записи
+            # Создаем площадки для каждой уникальной комбинации названия и вида работ
             sites_created = {}  # Словарь для отслеживания созданных площадок
             imported_count = 0
             
@@ -1389,18 +1458,22 @@ class GeoMetalApp:
                     continue
                 
                 try:
-                    # Получаем название площадки из первого столбца
+                    # Получаем название площадки и вид работ
                     site_name = str(row[0]) if pd.notna(row[0]) else f"Площадка {index}"
+                    work_type = str(row[19]) if pd.notna(row[19]) else ""
                     
-                    # Проверяем, создана ли уже площадка с таким именем
-                    if site_name not in sites_created:
+                    # Создаем уникальный ключ для площадки: название + вид работ
+                    site_key = f"{site_name} ({work_type})" if work_type else site_name
+                    
+                    # Проверяем, создана ли уже площадка с таким ключом
+                    if site_key not in sites_created:
                         # Создаем новую площадку
                         material = str(row[6]) if pd.notna(row[6]) else ""
                         work_date = row[5] if pd.notna(row[5]) else ""
                         
                         site_id = self.db.add_site(
                             object_id=self.selected_object_id,
-                            name=site_name,
+                            name=site_key,  # Используем уникальный ключ как название
                             material=material,
                             work_date=work_date,
                             joints_count=0,  # Будет обновлено после импорта данных
@@ -1412,11 +1485,11 @@ class GeoMetalApp:
                             contract=""
                         )
                         
-                        sites_created[site_name] = site_id
-                        print(f"Создана площадка: {site_name} (ID: {site_id})")
+                        sites_created[site_key] = site_id
+                        print(f"Создана площадка: {site_key} (ID: {site_id})")
                     
                     # Получаем ID площадки
-                    site_id = sites_created[site_name]
+                    site_id = sites_created[site_key]
                     
                     # Создаем запись данных площадки
                     self.db.add_site_data(
@@ -1441,8 +1514,8 @@ class GeoMetalApp:
                         attachment=str(row[17]) if pd.notna(row[17]) else '',
                         device=str(row[18]) if pd.notna(row[18]) else '',
                         work_type=str(row[19]) if pd.notna(row[19]) else '',
-                        invoice_number=str(row[20]) if pd.notna(row[20]) else '',
-                        invoice_date=row[21] if pd.notna(row[21]) else '',
+                        invoice_number=str(row[20]) if pd.notna(row[20]) else '',  # Исправляем: столбец 20 = номер счета
+                        invoice_date=row[21] if pd.notna(row[21]) else '',        # Исправляем: столбец 21 = дата счета
                         folder=str(row[22]) if pd.notna(row[22]) else '',
                         contract=str(row[23]) if pd.notna(row[23]) else ''
                     )
@@ -1456,12 +1529,12 @@ class GeoMetalApp:
             
             # Автоматически выбираем последнюю созданную площадку
             if sites_created:
-                last_site_name = list(sites_created.keys())[-1]
-                self.selected_site_id = sites_created[last_site_name]
+                last_site_key = list(sites_created.keys())[-1]
+                self.selected_site_id = sites_created[last_site_key]
                 self.load_site_data()
             
             sites_count = len(sites_created)
-            messagebox.showinfo("Успех", f"Создано площадок: {sites_count}\nИмпортировано записей: {imported_count}\nИз {len(df) - 1} строк данных")
+            messagebox.showinfo("Успех", f"Создано площадок: {sites_count}\nИмпортировано записей: {imported_count}\nИз {len(df) - 1} строк данных\n\nПлощадки разделены по названию и виду работ")
             
         except Exception as e:
             messagebox.showerror("Ошибка", f"Ошибка при импорте файла: {str(e)}")
@@ -1567,7 +1640,7 @@ class GeoMetalApp:
                             rFonts.set(qn('w:ascii'), 'Times New Roman')
                             rFonts.set(qn('w:hAnsi'), 'Times New Roman')
                             rFonts.set(qn('w:cs'), 'Times New Roman')
-            
+
             # Таблицы
             for table in doc.tables:
                 for row in table.rows:
@@ -1585,6 +1658,139 @@ class GeoMetalApp:
         except Exception:
             # Не препятствуем экспорту, если смена шрифта где-то не удалась
             pass
+
+    def set_invoice_number(self):
+        """Установить номер счета для выбранных площадок"""
+        # Получаем выбранные строки
+        selected_items = self.site_tree.selection()
+        if not selected_items:
+            messagebox.showwarning("Предупреждение", "Выберите площадки для установки номера счета")
+            return
+        
+        # Создаем окно для ввода номера счета
+        invoice_window = tk.Toplevel(self.root)
+        invoice_window.title("Установить номер счета")
+        invoice_window.geometry("700x500")
+        invoice_window.transient(self.root)
+        invoice_window.grab_set()
+        
+        # Центрируем окно
+        invoice_window.update_idletasks()
+        x = (invoice_window.winfo_screenwidth() // 2) - (400 // 2)
+        y = (invoice_window.winfo_screenheight() // 2) - (280 // 2)
+        invoice_window.geometry(f"700x500+{x}+{y}")
+        
+        # Заголовок
+        tk.Label(invoice_window, text=f"Установить номер счета для {len(selected_items)} площадок", 
+                font=('Arial', 12, 'bold')).pack(pady=10)
+        
+        # Список выбранных площадок
+        sites_frame = tk.Frame(invoice_window)
+        sites_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
+        
+        tk.Label(sites_frame, text="Выбранные площадки:", font=('Arial', 10, 'bold')).pack(anchor='w')
+        
+        # Создаем список с прокруткой для отображения выбранных площадок
+        list_frame = tk.Frame(sites_frame)
+        list_frame.pack(fill=tk.BOTH, expand=True, pady=5)
+        
+        sites_listbox = tk.Listbox(list_frame, height=4, font=('Arial', 9))
+        scrollbar = ttk.Scrollbar(list_frame, orient=tk.VERTICAL, command=sites_listbox.yview)
+        sites_listbox.configure(yscrollcommand=scrollbar.set)
+        
+        sites_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        
+        # Заполняем список выбранными площадками
+        for item in selected_items:
+            site_name = self.site_tree.item(item, 'values')[0]  # Первая колонка - название
+            sites_listbox.insert(tk.END, site_name)
+        
+        # Поля ввода номера счета и даты
+        input_frame = tk.Frame(invoice_window)
+        input_frame.pack(fill=tk.X, padx=10, pady=10)
+        
+        # Номер счета
+        tk.Label(input_frame, text="Номер счета:", font=('Arial', 10, 'bold')).pack(anchor='w')
+        invoice_entry = ttk.Entry(input_frame, font=('Arial', 10))
+        invoice_entry.pack(fill=tk.X, pady=(0, 10))
+        invoice_entry.focus()
+        
+        # Дата счета
+        tk.Label(input_frame, text="Дата счета (ДД.ММ.ГГГГ):", font=('Arial', 10, 'bold')).pack(anchor='w')
+        invoice_date_entry = ttk.Entry(input_frame, font=('Arial', 10))
+        invoice_date_entry.pack(fill=tk.X, pady=(0, 5))
+        
+        # Подсказка для формата даты
+        tk.Label(input_frame, text="Формат: ДД.ММ.ГГГГ (например: 15.03.2024)", 
+                font=('Arial', 8), fg='gray').pack(anchor='w')
+        
+        # Кнопки
+        button_frame = tk.Frame(invoice_window)
+        button_frame.pack(fill=tk.X, padx=10, pady=10)
+        
+        def apply_invoice():
+            invoice_number = invoice_entry.get().strip()
+            invoice_date = invoice_date_entry.get().strip()
+            
+            if not invoice_number:
+                messagebox.showwarning("Предупреждение", "Введите номер счета")
+                return
+            
+            # Валидация даты, если она введена
+            if invoice_date:
+                if not self.validate_date_format(invoice_date):
+                    messagebox.showwarning("Предупреждение", "Неверный формат даты. Используйте формат ДД.ММ.ГГГГ")
+                    return
+                # Преобразуем дату в формат YYYY-MM-DD для базы данных
+                try:
+                    day, month, year = invoice_date.split('.')
+                    invoice_date = f"{year}-{month.zfill(2)}-{day.zfill(2)}"
+                except ValueError:
+                    messagebox.showwarning("Предупреждение", "Неверный формат даты. Используйте формат ДД.ММ.ГГГГ")
+                    return
+            
+            try:
+                # Получаем ID выбранных площадок
+                site_ids = []
+                for item in selected_items:
+                    if item in self.site_items_to_ids:
+                        site_ids.append(self.site_items_to_ids[item])
+                
+                if not site_ids:
+                    messagebox.showerror("Ошибка", "Не удалось получить ID площадок")
+                    return
+                
+                # Обновляем номера счетов и даты в базе данных
+                self.db.update_sites_invoice_number(site_ids, invoice_number, invoice_date if invoice_date else None)
+                
+                # Обновляем отображение
+                self.load_sites()
+                
+                # Обновляем данные площадки, если выбрана площадка
+                if self.selected_site_id:
+                    self.load_site_data()
+                
+                # Принудительно обновляем интерфейс
+                self.root.update_idletasks()
+                
+                date_info = f" и дата '{invoice_date_entry.get()}'" if invoice_date else ""
+                messagebox.showinfo("Успех", f"Номер счета '{invoice_number}'{date_info} установлен для {len(site_ids)} площадок")
+                invoice_window.destroy()
+                
+            except Exception as e:
+                messagebox.showerror("Ошибка", f"Ошибка при установке номера счета: {str(e)}")
+        
+        def cancel_invoice():
+            invoice_window.destroy()
+        
+        ttk.Button(button_frame, text="Применить", command=apply_invoice, 
+                  bootstyle="success").pack(side=tk.LEFT, padx=(0, 5))
+        ttk.Button(button_frame, text="Отмена", command=cancel_invoice, 
+                  bootstyle="secondary").pack(side=tk.LEFT)
+        
+        # Обработка Enter для применения
+        invoice_entry.bind('<Return>', lambda e: apply_invoice())
     
     def _fill_general_info_table(self, table, site_info, welds_data):
         """Заполняет вторую таблицу общими данными площадки"""
@@ -1870,21 +2076,38 @@ class GeoMetalApp:
         for item in self.site_tree.get_children():
             self.site_tree.delete(item)
         
+        # Очищаем словарь соответствий
+        self.site_items_to_ids.clear()
+        
         # Добавляем отфильтрованные данные
-        for item in self.sites_data:
+        for i, item in enumerate(self.sites_data):
             if len(item) > column_index:
                 value = str(item[column_index]).strip()
                 if value in selected_values:
-                    self.site_tree.insert('', tk.END, values=item)
+                    # Получаем соответствующий site_id из оригинальных данных
+                    if hasattr(self, 'original_sites_data') and i < len(self.original_sites_data):
+                        site_id = self.original_sites_data[i][0]  # ID в первой позиции
+                        new_item = self.site_tree.insert('', tk.END, values=item)
+                        self.site_items_to_ids[new_item] = site_id
+                    else:
+                        self.site_tree.insert('', tk.END, values=item)
     
     def reset_site_column_filter(self, column_index):
         # Очищаем таблицу
         for item in self.site_tree.get_children():
             self.site_tree.delete(item)
         
+        # Очищаем словарь соответствий
+        self.site_items_to_ids.clear()
+        
         # Добавляем все данные
-        for item in self.sites_data:
-            self.site_tree.insert('', tk.END, values=item)
+        for i, item in enumerate(self.sites_data):
+            if hasattr(self, 'original_sites_data') and i < len(self.original_sites_data):
+                site_id = self.original_sites_data[i][0]  # ID в первой позиции
+                new_item = self.site_tree.insert('', tk.END, values=item)
+                self.site_items_to_ids[new_item] = site_id
+            else:
+                self.site_tree.insert('', tk.END, values=item)
     
     def reset_data_filters(self):
         # Сбрасываем все фильтры для таблицы данных площадки
@@ -1902,9 +2125,17 @@ class GeoMetalApp:
         for item in self.site_tree.get_children():
             self.site_tree.delete(item)
         
+        # Очищаем словарь соответствий
+        self.site_items_to_ids.clear()
+        
         # Добавляем все данные
-        for item in self.sites_data:
-            self.site_tree.insert('', tk.END, values=item)
+        for i, item in enumerate(self.sites_data):
+            if hasattr(self, 'original_sites_data') and i < len(self.original_sites_data):
+                site_id = self.original_sites_data[i][0]  # ID в первой позиции
+                new_item = self.site_tree.insert('', tk.END, values=item)
+                self.site_items_to_ids[new_item] = site_id
+            else:
+                self.site_tree.insert('', tk.END, values=item)
         
         messagebox.showinfo("Фильтр", "Все фильтры для таблицы 'Площадка' сброшены")
 

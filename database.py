@@ -453,6 +453,36 @@ class DatabaseManager:
         # Обновляем агрегированные данные площадки
         self.update_site_aggregation(site_id)
     
+    def update_sites_invoice_number(self, site_ids, invoice_number, invoice_date=None):
+        """Обновить номер счета и дату счета для нескольких площадок"""
+        if not site_ids:
+            return
+        
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        
+        # Создаем плейсхолдеры для IN запроса
+        placeholders = ','.join(['?' for _ in site_ids])
+        
+        if invoice_date:
+            cursor.execute(f"""
+                UPDATE sites 
+                SET invoice_number = ?, invoice_date = ?
+                WHERE id IN ({placeholders})
+            """, [invoice_number, invoice_date] + list(site_ids))
+        else:
+            cursor.execute(f"""
+                UPDATE sites 
+                SET invoice_number = ?
+                WHERE id IN ({placeholders})
+            """, [invoice_number] + list(site_ids))
+        
+        conn.commit()
+        conn.close()
+        
+        date_info = f" и дата '{invoice_date}'" if invoice_date else ""
+        print(f"Обновлен номер счета '{invoice_number}'{date_info} для {len(site_ids)} площадок")
+
     def update_site_data_field(self, data_id, field_name, new_value):
         """Обновить конкретное поле в данных площадки"""
         conn = self.get_connection()
