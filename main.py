@@ -164,6 +164,9 @@ class GeoMetalApp:
         self.site_data = []
         self.organizations_data = {}
         
+        # Настраиваем горячие клавиши для копирования и вставки
+        self.setup_keyboard_shortcuts()
+        
         # Создаем основной контейнер
         self.create_main_layout()
         
@@ -261,6 +264,81 @@ class GeoMetalApp:
         
         # Загружаем все данные площадок
         self.load_site_data()
+    
+    def setup_keyboard_shortcuts(self):
+        """Настройка горячих клавиш для копирования и вставки"""
+        # Привязываем Ctrl+C и Ctrl+V ко всем Entry виджетам (английская раскладка)
+        self.root.bind_all('<Control-c>', self.copy_text)
+        self.root.bind_all('<Control-v>', self.paste_text)
+        self.root.bind_all('<Control-x>', self.cut_text)
+        
+        # Универсальный обработчик для всех раскладок
+        self.root.bind_all('<Control-KeyPress>', self.on_key_press)
+    
+    def copy_text(self, event):
+        """Копирование текста"""
+        try:
+            widget = event.widget
+            if isinstance(widget, (tk.Entry, ttk.Entry)):
+                if widget.selection_present():
+                    widget.clipboard_clear()
+                    widget.clipboard_append(widget.selection_get())
+            elif isinstance(widget, tk.Listbox):
+                selection = widget.curselection()
+                if selection:
+                    widget.clipboard_clear()
+                    widget.clipboard_append(widget.get(selection[0]))
+            elif isinstance(widget, ttk.Treeview):
+                selection = widget.selection()
+                if selection:
+                    item = widget.item(selection[0])
+                    values = item['values']
+                    if values:
+                        # Копируем все значения строки, разделенные табуляцией
+                        text_to_copy = '\t'.join(str(v) for v in values)
+                        widget.clipboard_clear()
+                        widget.clipboard_append(text_to_copy)
+        except:
+            pass
+    
+    def paste_text(self, event):
+        """Вставка текста"""
+        try:
+            widget = event.widget
+            if isinstance(widget, (tk.Entry, ttk.Entry)):
+                widget.delete(tk.SEL_FIRST, tk.SEL_LAST)
+                widget.insert(tk.INSERT, widget.clipboard_get())
+        except:
+            pass
+    
+    def cut_text(self, event):
+        """Вырезание текста"""
+        try:
+            widget = event.widget
+            if isinstance(widget, (tk.Entry, ttk.Entry)):
+                if widget.selection_present():
+                    widget.clipboard_clear()
+                    widget.clipboard_append(widget.selection_get())
+                    widget.delete(tk.SEL_FIRST, tk.SEL_LAST)
+        except:
+            pass
+    
+    def on_key_press(self, event):
+        """Обработка нажатий клавиш для разных раскладок"""
+        try:
+            # Получаем символ клавиши
+            char = event.char.lower()
+            
+            # Проверяем, что нажат Ctrl
+            if event.state & 0x4:  # Ctrl нажат
+                if char == 'c' or char == 'с':  # C или С (русская)
+                    self.copy_text(event)
+                elif char == 'v' or char == 'в':  # V или В (русская)
+                    self.paste_text(event)
+                elif char == 'x' or char == 'х':  # X или Х (русская)
+                    self.cut_text(event)
+        except:
+            pass
     
     def load_organizations(self):
         """Загрузка организаций в список"""
