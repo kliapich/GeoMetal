@@ -278,8 +278,14 @@ class GeoMetalApp:
         for item in self.object_tree.get_children():
             self.object_tree.delete(item)
         
-        # Загружаем объекты
-        objects = self.db.get_objects()
+        # Проверяем, выбрана ли организация
+        if not self.selected_organization_id:
+            # Если организация не выбрана, оставляем таблицу пустой
+            self.objects_data = []
+            return
+        
+        # Загружаем объекты для выбранной организации
+        objects = self.db.get_objects(self.selected_organization_id)
         self.objects_data = []
         
         for obj_id, name, address, sites_count in objects:
@@ -292,11 +298,16 @@ class GeoMetalApp:
         for item in self.site_tree.get_children():
             self.site_tree.delete(item)
         
+        # Проверяем, выбраны ли организация и объект
+        if not self.selected_organization_id or not self.selected_object_id:
+            # Если не выбраны организация или объект, оставляем таблицу пустой
+            self.sites_data = []
+            self.site_items_to_ids = {}
+            self.original_sites_data = []
+            return
+        
         # Загружаем площадки с агрегированными данными
-        if self.selected_object_id:
-            sites = self.db.get_sites_with_aggregated_data(self.selected_object_id)
-        else:
-            sites = self.db.get_sites_with_aggregated_data()
+        sites = self.db.get_sites_with_aggregated_data(self.selected_object_id)
         
         
         self.sites_data = []
@@ -345,18 +356,18 @@ class GeoMetalApp:
         for item in self.site_data_tree.get_children():
             self.site_data_tree.delete(item)
         
+        # Проверяем, выбраны ли организация, объект и площадка
+        if not self.selected_organization_id or not self.selected_object_id or not self.selected_site_id:
+            # Если не выбраны организация, объект или площадка, оставляем таблицу пустой
+            self.site_data = []
+            return
+        
         # Загружаем данные площадок для выбранной площадки
-        if self.selected_site_id:
-            site_data = self.db.get_site_data(self.selected_site_id)
-            # Получаем актуальные номер счета и дату счета из таблицы sites
-            site_info = self.db.get_site_by_id(self.selected_site_id)
-            site_invoice_number = site_info[7] if site_info and len(site_info) > 7 else None  # invoice_number
-            site_invoice_date = site_info[8] if site_info and len(site_info) > 8 else None   # invoice_date
-            
-        else:
-            site_data = []
-            site_invoice_number = None
-            site_invoice_date = None
+        site_data = self.db.get_site_data(self.selected_site_id)
+        # Получаем актуальные номер счета и дату счета из таблицы sites
+        site_info = self.db.get_site_by_id(self.selected_site_id)
+        site_invoice_number = site_info[7] if site_info and len(site_info) > 7 else None  # invoice_number
+        site_invoice_date = site_info[8] if site_info and len(site_info) > 8 else None   # invoice_date
         
         self.site_data = []
         
@@ -391,13 +402,25 @@ class GeoMetalApp:
             self.selected_organization_id = self.organizations_data[org_name]
             
             # Загружаем объекты для выбранной организации
-            self.load_objects_for_organization(self.selected_organization_id)
+            self.load_objects()
+            
+            # Очищаем площадки и данные при смене организации
+            self.selected_object_id = None
+            self.selected_site_id = None
+            self.load_sites()
+            self.load_site_data()
     
     def load_objects_for_organization(self, organization_id):
         """Загрузка объектов для конкретной организации"""
         # Очищаем таблицу
         for item in self.object_tree.get_children():
             self.object_tree.delete(item)
+        
+        # Проверяем, выбрана ли организация
+        if not organization_id:
+            # Если организация не выбрана, оставляем таблицу пустой
+            self.objects_data = []
+            return
         
         # Загружаем объекты для организации
         objects = self.db.get_objects(organization_id)
@@ -422,7 +445,9 @@ class GeoMetalApp:
                     break
             
             # Загружаем площадки для выбранного объекта
+            self.selected_site_id = None  # Очищаем выбранную площадку
             self.load_sites()
+            self.load_site_data()  # Очищаем данные площадки
     
     def on_site_select(self, event):
         """Обработчик выбора площадки"""
