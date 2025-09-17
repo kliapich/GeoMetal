@@ -151,7 +151,8 @@ class DatabaseManager:
         
         if object_id:
             cursor.execute("""
-                SELECT s.id, s.object_id, s.name, s.work_date, 
+                SELECT s.id, s.object_id, s.name, 
+                       COALESCE(GROUP_CONCAT(DISTINCT sd.work_date), '') as work_date,
                        COUNT(sd.id) as joints_count, s.conclusion, s.conclusion_date, 
                        s.invoice_number, s.invoice_date, s.folder, s.contract,
                        COALESCE(SUM(sd.linear_meters), 0) as total_linear_meters,
@@ -160,14 +161,15 @@ class DatabaseManager:
                 FROM sites s
                 LEFT JOIN site_data sd ON s.id = sd.site_id
                 WHERE s.object_id = ?
-                GROUP BY s.id, s.object_id, s.name, s.work_date, 
+                GROUP BY s.id, s.object_id, s.name, 
                          s.conclusion, s.conclusion_date, 
                          s.invoice_number, s.invoice_date, s.folder, s.contract
                 ORDER BY s.name
             """, (object_id,))
         else:
             cursor.execute("""
-                SELECT s.id, s.object_id, s.name, s.work_date, 
+                SELECT s.id, s.object_id, s.name, 
+                       COALESCE(GROUP_CONCAT(DISTINCT sd.work_date), '') as work_date,
                        COUNT(sd.id) as joints_count, s.conclusion, s.conclusion_date, 
                        s.invoice_number, s.invoice_date, s.folder, s.contract,
                        COALESCE(SUM(sd.linear_meters), 0) as total_linear_meters,
@@ -175,7 +177,7 @@ class DatabaseManager:
                        COALESCE(GROUP_CONCAT(DISTINCT sd.material), '') as material
                 FROM sites s
                 LEFT JOIN site_data sd ON s.id = sd.site_id
-                GROUP BY s.id, s.object_id, s.name, s.work_date, 
+                GROUP BY s.id, s.object_id, s.name, 
                          s.conclusion, s.conclusion_date, 
                          s.invoice_number, s.invoice_date, s.folder, s.contract
                 ORDER BY s.name

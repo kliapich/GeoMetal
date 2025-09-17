@@ -319,7 +319,7 @@ class GeoMetalApp:
             # Отображаем агрегированные данные
             item = self.site_tree.insert('', tk.END, values=(
                 name, work_date, joints_count, conclusion, conclusion_date, 
-                invoice_date, invoice_number, folder, contract, work_types, material, total_linear_meters
+                invoice_number, invoice_date, folder, contract, work_types, material, total_linear_meters
             ))
             
             
@@ -329,14 +329,14 @@ class GeoMetalApp:
             # Сохраняем данные для отображения
             display_data = (
                 name, work_date, joints_count, conclusion, conclusion_date,
-                invoice_date, invoice_number, folder, contract, work_types, material, total_linear_meters
+                invoice_number, invoice_date, folder, contract, work_types, material, total_linear_meters
             )
             self.sites_data.append(display_data)
 
             # Сохраняем оригинальные данные с ID для фильтрации
             self.original_sites_data.append((
                 site_id, object_id, name, work_date, joints_count, conclusion, conclusion_date,
-                invoice_date, invoice_number, folder, contract, total_linear_meters, work_types, material
+                invoice_number, invoice_date, folder, contract, total_linear_meters, work_types, material
             ))
     
     def load_site_data(self):
@@ -1401,7 +1401,7 @@ class GeoMetalApp:
             # Создаем DataFrame с колонками как в панели "Площадки"
             columns = [
                 'название', 'дата работ', 'стыков', 'заключение', 
-                'дата заключения', 'дата счёта', 'счёт', 'папка', 'договор', 
+                'дата заключения', 'счёт', 'дата счёта', 'папка', 'договор', 
                 'вид работ', 'материал', 'погонных метров'
             ]
             
@@ -2146,7 +2146,7 @@ class OrganizationDialog:
         
         self.dialog = tk.Toplevel(parent)
         self.dialog.title(title)
-        self.dialog.geometry("400x200")
+        self.dialog.geometry("400x250")
         self.dialog.transient(parent)
         self.dialog.grab_set()
         
@@ -2194,7 +2194,7 @@ class ObjectDialog:
         
         self.dialog = tk.Toplevel(parent)
         self.dialog.title(title)
-        self.dialog.geometry("400x250")
+        self.dialog.geometry("400x300")
         self.dialog.transient(parent)
         self.dialog.grab_set()
         
@@ -2247,7 +2247,7 @@ class SiteDialog:
         
         self.dialog = tk.Toplevel(parent)
         self.dialog.title(title)
-        self.dialog.geometry("500x600")
+        self.dialog.geometry("900x1000")
         self.dialog.transient(parent)
         self.dialog.grab_set()
         
@@ -2363,7 +2363,7 @@ class SiteDataDialog:
         
         self.dialog = tk.Toplevel(parent)
         self.dialog.title(title)
-        self.dialog.geometry("600x800")
+        self.dialog.geometry("950x800")
         self.dialog.transient(parent)
         self.dialog.grab_set()
         
@@ -2473,7 +2473,7 @@ class UniversalSiteDialog:
         
         self.dialog = tk.Toplevel(parent)
         self.dialog.title(title)
-        self.dialog.geometry("800x550")
+        self.dialog.geometry("1000x750")
         self.dialog.transient(parent)
         self.dialog.grab_set()
         
