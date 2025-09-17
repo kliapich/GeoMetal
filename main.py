@@ -6,6 +6,11 @@ import pandas as pd
 from datetime import datetime
 from collections import defaultdict
 from database import DatabaseManager
+from docx import Document
+from docx.shared import Inches
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml.ns import qn
 
 class FilterableHeader:
     def __init__(self, parent, column_name, tree, column_index, data_source, root):
@@ -172,7 +177,7 @@ class GeoMetalApp:
         self.load_data()
     
     def format_date(self, date_value):
-        """Форматирование даты - убираем время, оставляем только дату"""
+        """Форматирование даты - убираем время, оставляем только дату в формате DD.MM.YYYY"""
         if not date_value:
             return ""
         
@@ -184,6 +189,10 @@ class GeoMetalApp:
                 if ' ' in date_value:
                     # Есть время, берем только дату
                     date_part = date_value.split(' ')[0]
+                    # Парсим дату в формате YYYY-MM-DD
+                    if '-' in date_part and len(date_part.split('-')) == 3:
+                        year, month, day = date_part.split('-')
+                        return f"{day}.{month}.{year}"
                     return date_part
                 else:
                     # Только дата
@@ -192,7 +201,8 @@ class GeoMetalApp:
                 # Если это объект datetime
                 from datetime import datetime
                 if hasattr(date_value, 'date'):
-                    return str(date_value.date())
+                    date_obj = date_value.date()
+                    return f"{date_obj.day:02d}.{date_obj.month:02d}.{date_obj.year}"
                 else:
                     return str(date_value)
         except:
@@ -413,19 +423,17 @@ class GeoMetalApp:
                   bootstyle="outline-info", width=20).pack(fill=X, pady=1)
         ttk.Button(site_frame, text="Сбросить фильтр", command=self.reset_site_filters, 
                   bootstyle="outline-secondary", width=20).pack(fill=X, pady=1)
+        ttk.Button(site_frame, text="Экспорт площадок", command=self.export_sites_to_excel, 
+                  bootstyle="outline-success", width=20).pack(fill=X, pady=1)
         
         # Данные
         data_frame = ttk.LabelFrame(self.left_panel, text="Данные", padding=5)
         data_frame.pack(fill=X, padx=5, pady=3)
         
-        ttk.Button(data_frame, text="- Данные площадки", command=self.remove_site_data, 
-                  bootstyle="outline-secondary", width=20).pack(fill=X, pady=1)
-        ttk.Button(data_frame, text="Импорт", command=self.import_data_from_excel, 
-                  bootstyle="outline-primary", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Экспорт", command=self.export_data_to_excel, 
                   bootstyle="outline-info", width=20).pack(fill=X, pady=1)
-        ttk.Button(data_frame, text="Экспорт площадок", command=self.export_sites_to_excel, 
-                  bootstyle="outline-success", width=20).pack(fill=X, pady=1)
+        ttk.Button(data_frame, text="Экспорт в Word", command=self.export_data_to_word, 
+                  bootstyle="outline-warning", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Фильтр данных", command=self.show_data_filter_menu, 
                   bootstyle="outline-info", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Сбросить фильтр", command=self.reset_data_filters, 
@@ -783,7 +791,7 @@ class GeoMetalApp:
         # Создаем окно фильтра
         filter_window = tk.Toplevel(self.root)
         filter_window.title(f"Фильтр: {column_name}")
-        filter_window.geometry("400x500")
+        filter_window.geometry("400x600")
         filter_window.transient(self.root)
         filter_window.grab_set()
         
@@ -1458,11 +1466,240 @@ class GeoMetalApp:
         except Exception as e:
             messagebox.showerror("Ошибка", f"Ошибка при импорте файла: {str(e)}")
     
+    def export_data_to_word(self):
+        """Экспорт данных площадки в Word шаблон"""
+        if not self.selected_site_id:
+            messagebox.showwarning("Предупреждение", "Выберите площадку для экспорта данных")
+            return
+        
+        try:
+            # Получаем данные для экспорта
+            export_data = self.db.get_site_data_for_word_export(self.selected_site_id)
+            
+            if not export_data:
+                messagebox.showwarning("Предупреждение", "Нет данных для экспорта")
+                return
+            
+            site_info = export_data['site_info']
+            welds_data = export_data['welds_data']
+
+            # Формируем имя файла по умолчанию: "<Название> (<Заключение> от <Дата>)"
+            site_name = site_info[1] or "Отчет"
+            conclusion_no = site_info[5] or ""
+            conclusion_date = self.format_date(site_info[6]) if site_info[6] else ""
+            parts = [site_name]
+            bracket = []
+            if conclusion_no:
+                bracket.append(conclusion_no)
+            if conclusion_date:
+                # если уже есть номер, добавим "от <дата>", иначе только дату
+                bracket.append(f"от {conclusion_date}" if conclusion_no else conclusion_date)
+            if bracket:
+                parts.append(f"({' '.join(bracket)})")
+            default_filename = self._make_safe_filename(" ".join(parts) + ".docx")
+
+            # Выбираем файл для сохранения с предложенным именем
+            file_path = filedialog.asksaveasfilename(
+                title="Сохранить данные в Word файл",
+                defaultextension=".docx",
+                initialfile=default_filename,
+                filetypes=[("Word files", "*.docx"), ("All files", "*.*")]
+            )
+            
+            if not file_path:
+                return
+            
+            # Открываем шаблон
+            template_path = "shablon_metal.docx"
+            try:
+                doc = Document(template_path)
+            except FileNotFoundError:
+                messagebox.showerror("Ошибка", f"Шаблон {template_path} не найден!")
+                return
+            
+            # Заполняем таблицы в документе
+            tables = doc.tables
+            
+            if len(tables) >= 2:
+                # Заполняем вторую таблицу (общая информация)
+                table2 = tables[1]
+                self._fill_general_info_table(table2, site_info, welds_data)
+            
+            if len(tables) >= 3:
+                # Заполняем третью таблицу (данные швов)
+                table3 = tables[2]
+                self._fill_welds_table(table3, welds_data)
+            
+            # Заполняем теги в параграфах документа
+            self._fill_document_paragraphs(doc, site_info, welds_data)
+            
+            # Применяем Times New Roman ко всем вставленным текстам
+            self._apply_times_new_roman(doc)
+            
+            # Сохраняем документ
+            doc.save(file_path)
+            
+            messagebox.showinfo("Успех", f"Данные экспортированы в файл: {file_path}")
+            
+        except Exception as e:
+            messagebox.showerror("Ошибка", f"Ошибка при экспорте в Word: {str(e)}")
+
+    def _make_safe_filename(self, name: str) -> str:
+        """Заменяет недопустимые для имени файла символы и лишние пробелы."""
+        invalid = '\\/:*?"<>|'
+        safe = ''.join(('_' if ch in invalid else ch) for ch in name)
+        # Уберем повторяющиеся пробелы и подправим края
+        safe = ' '.join(safe.split())
+        return safe.strip()
+
+    def _apply_times_new_roman(self, doc):
+        """Принудительно применяет шрифт Times New Roman ко всем параграфам и ячейкам таблиц."""
+        try:
+            # Параграфы
+            for paragraph in doc.paragraphs:
+                for run in paragraph.runs:
+                    run.font.name = 'Times New Roman'
+                    # Для восточноазиатских языков
+                    if run._element.rPr is not None:
+                        rFonts = run._element.rPr.rFonts
+                        if rFonts is not None:
+                            rFonts.set(qn('w:eastAsia'), 'Times New Roman')
+                            rFonts.set(qn('w:ascii'), 'Times New Roman')
+                            rFonts.set(qn('w:hAnsi'), 'Times New Roman')
+                            rFonts.set(qn('w:cs'), 'Times New Roman')
+            
+            # Таблицы
+            for table in doc.tables:
+                for row in table.rows:
+                    for cell in row.cells:
+                        for paragraph in cell.paragraphs:
+                            for run in paragraph.runs:
+                                run.font.name = 'Times New Roman'
+                                if run._element.rPr is not None:
+                                    rFonts = run._element.rPr.rFonts
+                                    if rFonts is not None:
+                                        rFonts.set(qn('w:eastAsia'), 'Times New Roman')
+                                        rFonts.set(qn('w:ascii'), 'Times New Roman')
+                                        rFonts.set(qn('w:hAnsi'), 'Times New Roman')
+                                        rFonts.set(qn('w:cs'), 'Times New Roman')
+        except Exception:
+            # Не препятствуем экспорту, если смена шрифта где-то не удалась
+            pass
+    
+    def _fill_general_info_table(self, table, site_info, welds_data):
+        """Заполняет вторую таблицу общими данными площадки"""
+        # site_info содержит: id, name, material, work_date, joints_count, 
+        # conclusion, conclusion_date, invoice_number, invoice_date, 
+        # folder, contract, object_name, object_address, 
+        # organization_name, organization_description
+        
+        # Получаем данные о сварщиках и заявке из первого шва
+        welder1 = welder2 = welder3 = application = application_date = attachment = ''
+        if welds_data and len(welds_data) > 0:
+            first_weld = welds_data[0]
+            if len(first_weld) >= 11:  # с учетом material и attachment
+                welder1 = first_weld[4] or ''
+                welder2 = first_weld[5] or ''
+                welder3 = first_weld[6] or ''
+                application = first_weld[7] or ''
+                application_date = first_weld[8] or ''
+                attachment = first_weld[10] or ''
+        
+        # Проходим по всем ячейкам таблицы и заменяем теги
+        for row in table.rows:
+            for cell in row.cells:
+                # Получаем весь текст ячейки
+                full_text = cell.text
+                
+                # Заменяем теги на данные (используем теги из шаблона)
+                full_text = full_text.replace('{ORGANIZATION_NAME}', site_info[13] or '')
+                full_text = full_text.replace('{OBJECT_NAME}', site_info[11] or '')
+                full_text = full_text.replace('{name}', site_info[1] or '')
+                full_text = full_text.replace('{application}', application)
+                full_text = full_text.replace('{application_date}', self.format_date(application_date) if application_date else '')
+                full_text = full_text.replace('{work_date}', self.format_date(site_info[3]) if site_info[3] else '')
+                full_text = full_text.replace('{material}', site_info[2] or '')
+                full_text = full_text.replace('{welder1}', welder1)
+                full_text = full_text.replace('{welder2}', welder2)
+                full_text = full_text.replace('{welder3}', welder3)
+                full_text = full_text.replace('{attachment}', attachment)
+                
+                # Очищаем ячейку и устанавливаем новый текст
+                cell.text = ''
+                cell.text = full_text
+    
+    def _fill_welds_table(self, table, welds_data):
+        """Заполняет третью таблицу данными швов"""
+        if not welds_data:
+            return
+        
+        # Добавляем строки для каждого шва
+        for i, weld in enumerate(welds_data):
+            # Создаем новую строку
+            new_row = table.add_row()
+            
+            # Заполняем данные шва
+            # weld содержит: weld_number, connection_type, detected_defects, volume_assessment
+            cells = new_row.cells
+            
+            if len(cells) >= 1:
+                cells[0].text = str(weld[0]) if weld[0] else ''  # № шва
+            if len(cells) >= 2:
+                cells[1].text = str(weld[1]) if weld[1] else ''  # Тип соединения
+            if len(cells) >= 3:
+                cells[2].text = str(weld[2]) if weld[2] else ''  # Обнаруженные дефекты
+            if len(cells) >= 4:
+                cells[3].text = str(weld[3]) if weld[3] else ''  # Оценка качества
+            
+            # Центрируем текст во всех ячейках добавленной строки
+            for cell in cells:
+                for paragraph in cell.paragraphs:
+                    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    
+    def _fill_document_paragraphs(self, doc, site_info, welds_data):
+        """Заполняет теги в параграфах документа"""
+        # Получаем данные о сварщиках и заявке из первого шва
+        welder1 = welder2 = welder3 = application = application_date = attachment = ''
+        if welds_data and len(welds_data) > 0:
+            first_weld = welds_data[0]
+            if len(first_weld) >= 11:
+                welder1 = first_weld[4] or ''
+                welder2 = first_weld[5] or ''
+                welder3 = first_weld[6] or ''
+                application = first_weld[7] or ''
+                application_date = first_weld[8] or ''
+                attachment = first_weld[10] or ''
+        
+        # Проходим по всем параграфам документа
+        for paragraph in doc.paragraphs:
+            # Получаем весь текст параграфа
+            full_text = paragraph.text
+            
+            # Заменяем теги на данные
+            full_text = full_text.replace('{ORGANIZATION_NAME}', site_info[13] or '')
+            full_text = full_text.replace('{OBJECT_NAME}', site_info[11] or '')
+            full_text = full_text.replace('{name}', site_info[1] or '')
+            full_text = full_text.replace('{application}', application)
+            full_text = full_text.replace('{application_date}', self.format_date(application_date) if application_date else '')
+            full_text = full_text.replace('{work_date}', self.format_date(site_info[3]) if site_info[3] else '')
+            full_text = full_text.replace('{material}', site_info[2] or '')
+            full_text = full_text.replace('{welder1}', welder1)
+            full_text = full_text.replace('{welder2}', welder2)
+            full_text = full_text.replace('{welder3}', welder3)
+            full_text = full_text.replace('{attachment}', attachment)
+            full_text = full_text.replace('{conclusion}', site_info[5] or '')  # Номер заключения
+            full_text = full_text.replace('{conclusion_date}', self.format_date(site_info[6]) if site_info[6] else '')  # Дата заключения
+            
+            # Если текст изменился, обновляем параграф
+            if full_text != paragraph.text:
+                paragraph.text = ''
+                paragraph.text = full_text
+    
     def show_site_filter_menu(self):
         # Создаем окно выбора столбца для фильтрации площадок
         filter_window = tk.Toplevel(self.root)
         filter_window.title("Выбор столбца для фильтрации площадок")
-        filter_window.geometry("400x300")
+        filter_window.geometry("500x600")
         filter_window.transient(self.root)
         filter_window.grab_set()
         
@@ -1503,7 +1740,7 @@ class GeoMetalApp:
         # Создаем окно выбора столбца для фильтрации
         filter_window = tk.Toplevel(self.root)
         filter_window.title("Выбор столбца для фильтрации данных")
-        filter_window.geometry("400x300")
+        filter_window.geometry("500x600")
         filter_window.transient(self.root)
         filter_window.grab_set()
         
@@ -1554,7 +1791,7 @@ class GeoMetalApp:
         # Создаем окно фильтра
         filter_window = tk.Toplevel(self.root)
         filter_window.title(f"Фильтр: {column_name}")
-        filter_window.geometry("400x500")
+        filter_window.geometry("500x600")
         filter_window.transient(self.root)
         filter_window.grab_set()
         

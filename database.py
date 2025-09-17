@@ -633,3 +633,96 @@ class DatabaseManager:
             data[key] = sorted(list(data[key]))
         
         return data
+    
+    def get_site_by_id(self, site_id):
+        """Получить площадку по ID"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, object_id, name, material, work_date, joints_count, 
+                   conclusion, conclusion_date, invoice_number, invoice_date, folder, contract
+            FROM sites 
+            WHERE id = ?
+        """, (site_id,))
+        result = cursor.fetchone()
+        conn.close()
+        return result
+    
+    def get_organization_by_id(self, org_id):
+        """Получить организацию по ID"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, name, description
+            FROM organizations 
+            WHERE id = ?
+        """, (org_id,))
+        result = cursor.fetchone()
+        conn.close()
+        return result
+    
+    def get_object_by_id(self, obj_id):
+        """Получить объект по ID"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, organization_id, name, address, description
+            FROM objects 
+            WHERE id = ?
+        """, (obj_id,))
+        result = cursor.fetchone()
+        conn.close()
+        return result
+    
+    def get_site_data_for_word_export(self, site_id):
+        """Получить данные площадки для экспорта в Word шаблон"""
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        
+        # Получаем данные площадки с информацией об организации и объекте
+        cursor.execute("""
+            SELECT 
+                s.id, s.name, s.work_date, s.joints_count, 
+                s.conclusion, s.conclusion_date, s.invoice_number, s.invoice_date, 
+                s.folder, s.contract,
+                o.name as object_name, o.address as object_address,
+                org.name as organization_name, org.description as organization_description
+            FROM sites s
+            JOIN objects o ON s.object_id = o.id
+            JOIN organizations org ON o.organization_id = org.id
+            WHERE s.id = ?
+        """, (site_id,))
+        
+        site_info = cursor.fetchone()
+        if not site_info:
+            conn.close()
+            return None
+        
+        # Получаем детальные данные площадки (швы)
+        cursor.execute("""
+            SELECT weld_number, connection_type, detected_defects, volume_assessment,
+                   welder1, welder2, welder3, application, application_date, material, attachment
+            FROM site_data 
+            WHERE site_id = ? 
+            ORDER BY weld_number
+        """, (site_id,))
+        
+        welds_data = cursor.fetchall()
+        
+        # Получаем материал из первого шва, если есть данные
+        material = ''
+        if welds_data and len(welds_data) > 0:
+            first_weld = welds_data[0]
+            if len(first_weld) >= 11:  # Проверяем, что у нас достаточно данных
+                material = first_weld[9] or ''  # material находится в индексе 9
+        
+        # Добавляем материал в site_info
+        site_info_list = list(site_info)
+        site_info_list.insert(2, material)  # Вставляем материал в позицию 2
+        
+        conn.close()
+        
+        return {
+            'site_info': tuple(site_info_list),
+            'welds_data': welds_data
+        }

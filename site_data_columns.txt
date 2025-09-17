@@ -1,0 +1,57 @@
+=== ОРГАНИЗАЦИИ ===
+id - ID
+name - Название
+description - Описание
+created_at - Дата создания
+
+=== ОБЪЕКТЫ ===
+id - ID
+organization_id - ID организации
+name - Название
+address - Адрес
+description - Описание
+created_at - Дата создания
+
+=== ПЛОЩАДКИ ===
+id - ID
+object_id - ID объекта
+name - Название
+material - Материал
+work_date - Дата работ
+joints_count - Количество стыков
+conclusion - Заключение
+conclusion_date - Дата заключения
+invoice_number - Номер счета
+invoice_date - Дата счета
+folder - Папка
+contract - Договор
+created_at - Дата создания
+
+=== ДАННЫЕ ПЛОЩАДКИ ===
+id - ID
+site_id - ID площадки
+name - Название
+conclusion - Заключение
+conclusion_date - Дата заключения
+application - Заявка
+application_date - Дата заявки
+work_date - Дата работ
+material - Материал
+pipe_joint - Труба, стык
+joints_count - Порядковый номер
+linear_meters - Погонные метры
+weld_number - Номер шва
+connection_type - Тип соединения
+detected_defects - Обнаруженные дефекты
+volume_assessment - Объем оценка
+welder1 - Сварщик 1
+welder2 - Сварщик 2
+welder3 - Сварщик 3
+attachment - Приложение
+device - Прибор
+work_type - Вид работ
+invoice_number - Счет
+invoice_date - Дата счета
+folder - Папка
+contract - Договор
+created_at - Дата создания
