@@ -3202,7 +3202,7 @@ class UniversalSiteDialog:
 def main():
     # Создаем главное окно с современным дизайном
     root = ttk.Window(themename="cosmo")  # Спокойная светлая тема
-    root.title("GeoMetal - Система управления геологическими данными")
+    root.title("GeoMetal - База Данных по контролю сварных соединений")
     root.geometry("1400x900")
     root.minsize(1200, 700)
     
