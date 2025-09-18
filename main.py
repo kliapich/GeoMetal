@@ -7,7 +7,7 @@ from datetime import datetime
 from collections import defaultdict
 from database import DatabaseManager
 from docx import Document
-from docx.shared import Inches
+from docx.shared import Inches, Pt
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
@@ -555,6 +555,17 @@ class GeoMetalApp:
         self.left_panel.pack(side=LEFT, fill=Y, padx=(0, 10))
         self.left_panel.pack_propagate(False)
         
+        # Организации (перемещено наверх)
+        org_frame = ttk.LabelFrame(self.left_panel, text="Организации", padding=5)
+        org_frame.pack(fill=X, padx=5, pady=3)
+        
+        # Список организаций
+        self.org_listbox = tk.Listbox(org_frame, font=('Arial', 9), height=4)
+        self.org_listbox.pack(fill=X, padx=5, pady=5)
+        
+        # Привязываем обработчик выбора организации
+        self.org_listbox.bind('<<ListboxSelect>>', self.on_organization_select)
+        
         # Действия
         actions_frame = ttk.LabelFrame(self.left_panel, text="Действия", padding=5)
         actions_frame.pack(fill=X, padx=5, pady=3)
@@ -606,21 +617,14 @@ class GeoMetalApp:
                   bootstyle="outline-info", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Экспорт в Word", command=self.export_data_to_word, 
                   bootstyle="outline-warning", width=20).pack(fill=X, pady=1)
+        ttk.Button(data_frame, text="Экспорт Word 2", command=self.export_data_to_word2, 
+                  bootstyle="outline-info", width=20).pack(fill=X, pady=1)
+        ttk.Button(data_frame, text="Создать заявку", command=self.create_application, 
+                  bootstyle="outline-success", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Фильтр данных", command=self.show_data_filter_menu, 
                   bootstyle="outline-info", width=20).pack(fill=X, pady=1)
         ttk.Button(data_frame, text="Сбросить фильтр", command=self.reset_data_filters, 
                   bootstyle="outline-secondary", width=20).pack(fill=X, pady=1)
-        
-        # Организации
-        org_frame = ttk.LabelFrame(self.left_panel, text="Организации", padding=5)
-        org_frame.pack(fill=BOTH, expand=True, padx=5, pady=3)
-        
-        # Список организаций
-        self.org_listbox = tk.Listbox(org_frame, font=('Arial', 9))
-        self.org_listbox.pack(fill=BOTH, expand=True, padx=5, pady=5)
-        
-        # Привязываем обработчик выбора организации
-        self.org_listbox.bind('<<ListboxSelect>>', self.on_organization_select)
     
     def create_main_content(self):
         # Основная область контента
@@ -1709,16 +1713,163 @@ class GeoMetalApp:
             # Заполняем теги в параграфах документа
             self._fill_document_paragraphs(doc, site_info, welds_data)
             
-            # Применяем Times New Roman ко всем вставленным текстам
-            self._apply_times_new_roman(doc)
-            
-            # Сохраняем документ
+            # Сохраняем документ (без изменения форматирования)
             doc.save(file_path)
             
             messagebox.showinfo("Успех", f"Данные экспортированы в файл: {file_path}")
             
         except Exception as e:
             messagebox.showerror("Ошибка", f"Ошибка при экспорте в Word: {str(e)}")
+
+    def export_data_to_word2(self):
+        """Экспорт данных площадки в Word шаблон 2 (shablon_metal_2.docx)"""
+        if not self.selected_site_id:
+            messagebox.showwarning("Предупреждение", "Выберите площадку для экспорта данных")
+            return
+        
+        try:
+            # Получаем данные для экспорта
+            export_data = self.db.get_site_data_for_word_export(self.selected_site_id)
+            
+            if not export_data:
+                messagebox.showwarning("Предупреждение", "Нет данных для экспорта")
+                return
+            
+            site_info = export_data['site_info']
+            welds_data = export_data['welds_data']
+
+            # Формируем имя файла по умолчанию: "<Название> (<Заключение> от <Дата>)"
+            site_name = site_info[1] or "Отчет"
+            conclusion_no = site_info[5] or ""
+            conclusion_date = self.format_date(site_info[6]) if site_info[6] else ""
+            parts = [site_name]
+            bracket = []
+            if conclusion_no:
+                bracket.append(conclusion_no)
+            if conclusion_date:
+                # если уже есть номер, добавим "от <дата>", иначе только дату
+                bracket.append(f"от {conclusion_date}" if conclusion_no else conclusion_date)
+            if bracket:
+                parts.append(f"({' '.join(bracket)})")
+            default_filename = self._make_safe_filename(" ".join(parts) + "_2.docx")
+
+            # Выбираем файл для сохранения с предложенным именем
+            file_path = filedialog.asksaveasfilename(
+                title="Сохранить данные в Word файл 2",
+                defaultextension=".docx",
+                initialfile=default_filename,
+                filetypes=[("Word files", "*.docx"), ("All files", "*.*")]
+            )
+            
+            if not file_path:
+                return
+            
+            # Открываем шаблон 2
+            template_path = "shablon_metal_2.docx"
+            try:
+                doc = Document(template_path)
+            except FileNotFoundError:
+                messagebox.showerror("Ошибка", f"Шаблон {template_path} не найден!")
+                return
+            
+            # Заполняем теги в параграфах документа
+            self._fill_document_paragraphs2(doc, site_info, welds_data)
+            
+            # Заполняем таблицы в документе
+            tables = doc.tables
+            
+            if len(tables) >= 1:
+                # Заполняем первую таблицу (общая информация)
+                table1 = tables[0]
+                self._fill_general_info_table2(table1, site_info, welds_data)
+            
+            if len(tables) >= 2:
+                # Заполняем вторую таблицу (данные швов)
+                table2 = tables[1]
+                self._fill_general_info_table2(table2, site_info, welds_data)  # Теги находятся во второй таблице
+                self._fill_welds_table2(table2, welds_data)
+            
+            # Сохраняем документ (без изменения форматирования)
+            doc.save(file_path)
+            
+            messagebox.showinfo("Успех", f"Данные экспортированы в файл: {file_path}")
+            
+        except Exception as e:
+            messagebox.showerror("Ошибка", f"Ошибка при экспорте в Word 2: {str(e)}")
+
+    def create_application(self):
+        """Создание заявки на основе шаблона ZayvkaVikYzk.docx"""
+        if not self.selected_site_id:
+            messagebox.showwarning("Предупреждение", "Выберите площадку для создания заявки")
+            return
+        
+        try:
+            # Получаем данные для заявки
+            export_data = self.db.get_site_data_for_word_export(self.selected_site_id)
+            
+            if not export_data:
+                messagebox.showwarning("Предупреждение", "Нет данных для создания заявки")
+                return
+            
+            site_info = export_data['site_info']
+            welds_data = export_data['welds_data']
+
+            # Формируем имя файла по умолчанию
+            site_name = site_info[1] or "Заявка"
+            
+            # Получаем application и application_date из welds_data
+            application_no = ""
+            application_date = ""
+            if welds_data and len(welds_data) > 0:
+                first_weld = welds_data[0]
+                if len(first_weld) >= 11:
+                    application_no = first_weld[7] or ""  # application
+                    application_date = self.format_date(first_weld[8]) if first_weld[8] else ""  # application_date
+            
+            parts = [site_name]
+            if application_no or application_date:
+                bracket = []
+                if application_no:
+                    bracket.append(f"№{application_no}")
+                if application_date:
+                    bracket.append(f"от {application_date}")
+                parts.append(f"({' '.join(bracket)})")
+            
+            default_filename = self._make_safe_filename(" ".join(parts) + ".docx")
+
+            # Выбираем файл для сохранения
+            file_path = filedialog.asksaveasfilename(
+                title="Сохранить заявку",
+                defaultextension=".docx",
+                initialfile=default_filename,
+                filetypes=[("Word files", "*.docx"), ("All files", "*.*")]
+            )
+            
+            if not file_path:
+                return
+            
+            # Открываем шаблон заявки
+            template_path = "ZayvkaVikYzk.docx"
+            try:
+                doc = Document(template_path)
+            except FileNotFoundError:
+                messagebox.showerror("Ошибка", f"Шаблон {template_path} не найден!")
+                return
+            
+            # Заполняем теги в параграфах
+            self._fill_application_paragraphs(doc, site_info, welds_data)
+            
+            # Заполняем таблицу в документе
+            if doc.tables:
+                self._fill_application_table(doc.tables[0], site_info, welds_data)
+            
+            # Сохраняем документ (без изменения форматирования)
+            doc.save(file_path)
+            
+            messagebox.showinfo("Успех", f"Заявка создана: {file_path}")
+            
+        except Exception as e:
+            messagebox.showerror("Ошибка", f"Ошибка при создании заявки: {str(e)}")
 
     def _make_safe_filename(self, name: str) -> str:
         """Заменяет недопустимые для имени файла символы и лишние пробелы."""
@@ -1761,6 +1912,106 @@ class GeoMetalApp:
         except Exception:
             # Не препятствуем экспорту, если смена шрифта где-то не удалась
             pass
+
+    def _fill_application_paragraphs(self, doc, site_info, welds_data):
+        """Заполнение тегов в параграфах заявки"""
+        try:
+            # Получаем данные из welds_data (application и application_date)
+            application = ''
+            application_date = ''
+            if welds_data and len(welds_data) > 0:
+                first_weld = welds_data[0]
+                if len(first_weld) >= 11:
+                    application = first_weld[7] or ''  # application
+                    application_date = first_weld[8] or ''  # application_date
+            
+            # Теги для замены в параграфах
+            replacements = {
+                '{application}': application,
+                '{application_date}': self.format_date(application_date) if application_date else '',
+            }
+            
+            # Заменяем теги в параграфах
+            for paragraph in doc.paragraphs:
+                full_text = paragraph.text
+                for tag, value in replacements.items():
+                    if tag in full_text:
+                        full_text = full_text.replace(tag, str(value))
+                
+                if full_text != paragraph.text:
+                    # Сохраняем форматирование первого run'а
+                    if paragraph.runs:
+                        first_run = paragraph.runs[0]
+                        # Очищаем все run'ы кроме первого
+                        for i in range(len(paragraph.runs) - 1, 0, -1):
+                            paragraph._element.remove(paragraph.runs[i]._element)
+                        # Заменяем текст в первом run'е
+                        first_run.text = full_text
+                    else:
+                        # Если нет run'ов, создаем новый
+                        paragraph.text = full_text
+                    
+        except Exception as e:
+            print(f"Ошибка при заполнении параграфов заявки: {e}")
+
+    def _fill_application_table(self, table, site_info, welds_data):
+        """Заполнение таблицы в заявке"""
+        try:
+            # Получаем данные для заполнения из site_info
+            # site_info структура: (id, name, material, work_date, joints_count, conclusion, conclusion_date, invoice_number, invoice_date, folder, contract, object_name, object_address, organization_name, organization_description)
+            organization_name = site_info[13] or ''  # organization_name
+            object_name = site_info[11] or ''  # object_name
+            site_name = site_info[1] or ''  # site name
+            material = site_info[2] or ''  # material
+            contract = site_info[10] or ''  # contract
+            
+            # Получаем сварщиков из данных швов
+            welders = []
+            if welds_data:
+                first_weld = welds_data[0]
+                if len(first_weld) >= 11:
+                    welder1 = first_weld[4] if len(first_weld) > 4 else ''  # welder1
+                    welder2 = first_weld[5] if len(first_weld) > 5 else ''  # welder2
+                    welder3 = first_weld[6] if len(first_weld) > 6 else ''  # welder3
+                    
+                    welders = [w for w in [welder1, welder2, welder3] if w and w.strip()]
+            
+            welders_text = ' '.join(welders) if welders else ''
+            
+            # Заполняем таблицу
+            for row in table.rows:
+                for cell in row.cells:
+                    full_text = cell.text
+                    
+                    # Заменяем теги
+                    if '{ORGANIZATION_NAME}' in full_text:
+                        full_text = full_text.replace('{ORGANIZATION_NAME}', organization_name)
+                    if '{OBJECT_NAME}' in full_text:
+                        full_text = full_text.replace('{OBJECT_NAME}', object_name)
+                    if '{name}' in full_text:
+                        full_text = full_text.replace('{name}', site_name)
+                    if '{material}' in full_text:
+                        full_text = full_text.replace('{material}', material)
+                    if '{welder1} {welder2} {welder3}' in full_text:
+                        full_text = full_text.replace('{welder1} {welder2} {welder3}', welders_text)
+                    if '{contract}' in full_text:
+                        full_text = full_text.replace('{contract}', contract)
+                    
+                    if full_text != cell.text:
+                        # Сохраняем форматирование первого run'а в первом параграфе
+                        if cell.paragraphs and cell.paragraphs[0].runs:
+                            first_run = cell.paragraphs[0].runs[0]
+                            # Очищаем все run'ы кроме первого
+                            for i in range(len(cell.paragraphs[0].runs) - 1, 0, -1):
+                                cell.paragraphs[0]._element.remove(cell.paragraphs[0].runs[i]._element)
+                            # Заменяем текст в первом run'е
+                            first_run.text = full_text
+                        else:
+                            # Если нет run'ов, создаем новый
+                            cell.text = full_text
+                        
+        except Exception as e:
+            print(f"Ошибка при заполнении таблицы заявки: {e}")
 
     def set_invoice_number(self):
         """Установить номер счета для выбранных площадок"""
@@ -1933,9 +2184,19 @@ class GeoMetalApp:
                 full_text = full_text.replace('{welder3}', welder3)
                 full_text = full_text.replace('{attachment}', attachment)
                 
-                # Очищаем ячейку и устанавливаем новый текст
-                cell.text = ''
-                cell.text = full_text
+                # Обновляем текст с сохранением форматирования
+                if full_text != cell.text:
+                    # Сохраняем форматирование первого run'а в первом параграфе
+                    if cell.paragraphs and cell.paragraphs[0].runs:
+                        first_run = cell.paragraphs[0].runs[0]
+                        # Очищаем все run'ы кроме первого
+                        for i in range(len(cell.paragraphs[0].runs) - 1, 0, -1):
+                            cell.paragraphs[0]._element.remove(cell.paragraphs[0].runs[i]._element)
+                        # Заменяем текст в первом run'е
+                        first_run.text = full_text
+                    else:
+                        # Если нет run'ов, создаем новый
+                        cell.text = full_text
     
     def _fill_welds_table(self, table, welds_data):
         """Заполняет третью таблицу данными швов"""
@@ -1960,10 +2221,119 @@ class GeoMetalApp:
             if len(cells) >= 4:
                 cells[3].text = str(weld[3]) if weld[3] else ''  # Оценка качества
             
-            # Центрируем текст во всех ячейках добавленной строки
+            # Центрируем текст и применяем форматирование во всех ячейках добавленной строки
             for cell in cells:
                 for paragraph in cell.paragraphs:
                     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    # Применяем Times New Roman 10 к вставленным данным
+                    for run in paragraph.runs:
+                        run.font.name = 'Times New Roman'
+                        run.font.size = Pt(10)
+    
+    def _fill_document_paragraphs2(self, doc, site_info, welds_data):
+        """Заполняет теги в параграфах документа для шаблона 2"""
+        # Проходим по всем параграфам документа
+        for paragraph in doc.paragraphs:
+            # Получаем весь текст параграфа
+            full_text = paragraph.text
+            
+            # Заменяем только те теги, которые есть в параграфах шаблона 2
+            if '{conclusion}' in full_text or '{conclusion_date}' in full_text:
+                full_text = full_text.replace('{conclusion}', site_info[5] or '')  # Номер заключения
+                full_text = full_text.replace('{conclusion_date}', self.format_date(site_info[6]) if site_info[6] else '')  # Дата заключения
+                
+                # Если текст изменился, обновляем параграф с сохранением форматирования
+                if full_text != paragraph.text:
+                    # Сохраняем форматирование первого run'а
+                    if paragraph.runs:
+                        first_run = paragraph.runs[0]
+                        # Очищаем все run'ы кроме первого
+                        for i in range(len(paragraph.runs) - 1, 0, -1):
+                            paragraph._element.remove(paragraph.runs[i]._element)
+                        # Заменяем текст в первом run'е
+                        first_run.text = full_text
+                    else:
+                        # Если нет run'ов, создаем новый
+                        paragraph.text = full_text
+
+    def _fill_general_info_table2(self, table, site_info, welds_data):
+        """Заполняет первую таблицу общими данными площадки для шаблона 2"""
+        # Получаем данные о сварщиках и заявке из первого шва
+        welder1 = welder2 = welder3 = application = application_date = attachment = ''
+        if welds_data and len(welds_data) > 0:
+            first_weld = welds_data[0]
+            if len(first_weld) >= 11:
+                welder1 = first_weld[4] or ''  # welder1
+                welder2 = first_weld[5] or ''  # welder2
+                welder3 = first_weld[6] or ''  # welder3
+                application = first_weld[7] or ''  # application
+                application_date = first_weld[8] or ''  # application_date
+                attachment = first_weld[9] or ''  # attachment
+        
+        # Проходим по всем ячейкам таблицы и заменяем теги
+        for row in table.rows:
+            for cell in row.cells:
+                # Получаем весь текст ячейки
+                full_text = cell.text
+                
+                # Проверяем, есть ли теги в ячейке
+                if '{' in full_text and '}' in full_text:
+                    # Заменяем только те теги, которые есть в шаблоне 2
+                    full_text = full_text.replace('{ORGANIZATION_NAME}', site_info[13] or '')
+                    full_text = full_text.replace('{OBJECT_NAME}', site_info[11] or '')
+                    full_text = full_text.replace('{name}', site_info[1] or '')
+                    full_text = full_text.replace('{material}', site_info[2] or '')
+                    full_text = full_text.replace('{work_date}', self.format_date(site_info[3]) if site_info[3] else '')
+                    full_text = full_text.replace('{conclusion}', site_info[5] or '')
+                    full_text = full_text.replace('{conclusion_date}', self.format_date(site_info[6]) if site_info[6] else '')
+                    full_text = full_text.replace('{application}', application)
+                    full_text = full_text.replace('{application_date}', self.format_date(application_date) if application_date else '')
+                    full_text = full_text.replace('{attachment}', attachment)
+                    full_text = full_text.replace('{welder1}', welder1)
+                    full_text = full_text.replace('{welder2}', welder2)
+                    full_text = full_text.replace('{welder3}', welder3)
+                    full_text = full_text.replace('{volume_assessment}', welds_data[0][3] if welds_data and len(welds_data[0]) > 3 else '')
+                    
+                    # Обновляем текст с сохранением форматирования
+                    if full_text != cell.text:
+                        # Сохраняем форматирование первого run'а в первом параграфе
+                        if cell.paragraphs and cell.paragraphs[0].runs:
+                            first_run = cell.paragraphs[0].runs[0]
+                            # Очищаем все run'ы кроме первого
+                            for i in range(len(cell.paragraphs[0].runs) - 1, 0, -1):
+                                cell.paragraphs[0]._element.remove(cell.paragraphs[0].runs[i]._element)
+                            # Заменяем текст в первом run'е
+                            first_run.text = full_text
+                        else:
+                            # Если нет run'ов, создаем новый
+                            cell.text = full_text
+
+    def _fill_welds_table2(self, table, welds_data):
+        """Заполняет вторую таблицу данными швов для шаблона 2 (только замена тегов, без добавления строк)"""
+        if not welds_data:
+            return
+        
+        # Заменяем теги в существующих ячейках таблицы
+        for row in table.rows:
+            for cell in row.cells:
+                full_text = cell.text
+                
+                # Заменяем тег volume_assessment в существующих ячейках
+                if '{volume_assessment}' in full_text:
+                    # Берем данные из первого шва для общего объема
+                    first_weld = welds_data[0] if welds_data else None
+                    volume_text = str(first_weld[3]) if first_weld and len(first_weld) > 3 and first_weld[3] else ''
+                    full_text = full_text.replace('{volume_assessment}', volume_text)
+                    
+                    # Обновляем текст с сохранением форматирования
+                    if full_text != cell.text:
+                        if cell.paragraphs and cell.paragraphs[0].runs:
+                            first_run = cell.paragraphs[0].runs[0]
+                            for i in range(len(cell.paragraphs[0].runs) - 1, 0, -1):
+                                cell.paragraphs[0]._element.remove(cell.paragraphs[0].runs[i]._element)
+                            first_run.text = full_text
+                        else:
+                            cell.text = full_text
     
     def _fill_document_paragraphs(self, doc, site_info, welds_data):
         """Заполняет теги в параграфах документа"""
@@ -1999,10 +2369,19 @@ class GeoMetalApp:
             full_text = full_text.replace('{conclusion}', site_info[5] or '')  # Номер заключения
             full_text = full_text.replace('{conclusion_date}', self.format_date(site_info[6]) if site_info[6] else '')  # Дата заключения
             
-            # Если текст изменился, обновляем параграф
+            # Если текст изменился, обновляем параграф с сохранением форматирования
             if full_text != paragraph.text:
-                paragraph.text = ''
-                paragraph.text = full_text
+                # Сохраняем форматирование первого run'а
+                if paragraph.runs:
+                    first_run = paragraph.runs[0]
+                    # Очищаем все run'ы кроме первого
+                    for i in range(len(paragraph.runs) - 1, 0, -1):
+                        paragraph._element.remove(paragraph.runs[i]._element)
+                    # Заменяем текст в первом run'е
+                    first_run.text = full_text
+                else:
+                    # Если нет run'ов, создаем новый
+                    paragraph.text = full_text
     
     def show_site_filter_menu(self):
         # Создаем окно выбора столбца для фильтрации площадок
